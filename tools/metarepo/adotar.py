@@ -58,7 +58,10 @@ def adotar(alvo: str, pipflow: str | None = None, pasta_skills: str = "", branch
     if _git(["rev-parse", "--is-inside-work-tree"], mr, check=False).returncode != 0:
         return [f"ERRO {mr} não é um repositório git"]
     if _git(["status", "--porcelain", "--untracked-files=no"], mr).stdout.strip():
-        return ["ERRO o metarepo tem alterações não commitadas. Faça commit ou stash antes."]
+        return ["ERRO o metarepo tem alterações não commitadas (pode ser sobra de uma rodada que falhou).",
+                "Para guardar essas sobras e recomeçar (reversível com git stash pop):",
+                f"  git -C \"{mr}\" stash push -u -m sobra-adotar",
+                "e rode o adotar de novo."]
     linhas = []
     atual = _git(["rev-parse", "--abbrev-ref", "HEAD"], mr).stdout.strip()
     if atual != BRANCH:
@@ -70,12 +73,16 @@ def adotar(alvo: str, pipflow: str | None = None, pasta_skills: str = "", branch
     antigo = mr / "docs" / "antigo"
     for nome in ("AGENTS.md", "CLAUDE.md"):
         p = mr / nome
-        if p.exists() and p.read_text(encoding="utf-8", errors="replace").strip() not in ("", "@AGENTS.md"):
+        kit_txt = (KIT / nome).read_text(encoding="utf-8", errors="replace").strip() if (KIT / nome).exists() else ""
+        if (antigo / nome).exists():
+            continue  # rodada anterior já guardou o original: não sobrescrever
+        if p.exists() and p.read_text(encoding="utf-8", errors="replace").strip() not in ("", "@AGENTS.md", kit_txt):
             antigo.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, antigo / nome)
             p.unlink()
             linhas.append(f"OK   {nome} antigo guardado em docs/antigo/{nome} (o onboarding traz o que ainda vale)")
-    if (mr / ".claude" / "settings.json").exists():
+    if (mr / ".claude" / "settings.json").exists() and not (antigo / "claude-settings.json").exists() and \
+            _git(["ls-files", "--error-unmatch", ".claude/settings.json"], mr, check=False).returncode == 0:
         antigo.mkdir(parents=True, exist_ok=True)
         shutil.copy2(mr / ".claude" / "settings.json", antigo / "claude-settings.json")
         _git(["rm", "-q", "--cached", ".claude/settings.json"], mr, check=False)

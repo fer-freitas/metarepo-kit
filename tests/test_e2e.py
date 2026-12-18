@@ -310,6 +310,10 @@ class E2E(unittest.TestCase):
         log = g("log", "--oneline").stdout
         self.assertIn("adota metarepo-kit", log); self.assertIn("unifica pipflow", log)
         self.assertEqual(g("status", "--porcelain").stdout.strip(), "")
+        r2 = subprocess.run([sys.executable, str(KIT / "tools/run.py"), "adotar", str(mr)],
+                            env={k: v for k, v in self.env.items() if k != "METAREPO_ROOT"}, capture_output=True, text=True)
+        self.assertIn("PRONTO", r2.stdout, r2.stdout + r2.stderr)
+        self.assertIn("padrão X", (mr / "docs/antigo/AGENTS.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
