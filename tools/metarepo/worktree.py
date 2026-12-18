@@ -9,7 +9,7 @@ from .util import rodar
 
 
 def pasta(cfg, repo: str, historia: str) -> Path:
-    return Path(cfg["_root"]) / ".worktrees" / f"{_slug(historia)}-{repo}"
+    return Path(cfg["_root"]) / cfg["workspace"].get("pasta_worktrees", ".worktrees") / f"{_slug(historia)}-{repo}"
 
 
 def _slug(t: str) -> str:

@@ -6,6 +6,7 @@
 nome = "metarepo-squad"
 pasta_repos = ".repos"
 pasta_specs = ".specs"
+pasta_worktrees = ".worktrees"   # nome da pasta das worktrees (ex.: ".wt")
 
 # ---------------------------------------------------------------- repos do time
 # pr = "auto"   → o PR é criado pela Action (padrão; agente nunca abre PR)
@@ -31,6 +32,13 @@ pr = "manual"
 [specs]
 url = "https://github.com/PREENCHER/specs.git"
 branch = "main"
+
+# ---------------------------------------------------------------- catálogo de repositórios (fonte do grafo)
+[catalogo]
+pasta = "catalog"                # JSON, YAML ou Markdown com frontmatter; um ou vários repos por arquivo
+[catalogo.campos]                # só se o nome no catálogo for diferente (aceita caminho com ponto: "meta.owner")
+# depende_de = "dependencias"
+# publica = "eventos.publica"
 
 # ---------------------------------------------------------------- ambientes (gate de conta AWS)
 [ambientes.dev]

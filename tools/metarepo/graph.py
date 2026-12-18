@@ -51,13 +51,27 @@ def _card_path(cfg, repo: str) -> Path:
     return Path(cfg["_root"]) / "cards" / f"{repo}.md"
 
 
+_CATALOGO: dict | None = None
+
+
+def _catalogo(cfg) -> dict:
+    global _CATALOGO
+    if _CATALOGO is None:
+        from . import catalogo
+        _CATALOGO = catalogo.carregar(cfg)
+    return _CATALOGO
+
+
 def card(cfg, repo: str) -> dict:
+    """Card do repo (cards/<repo>.md) mesclado com o catálogo do time, se houver."""
+    from . import catalogo
     p = _card_path(cfg, repo)
-    if not p.exists():
-        return {}
-    meta, corpo = ler_frontmatter(ler(p))
-    meta["_corpo"] = corpo.strip()
-    return meta
+    meta = {}
+    if p.exists():
+        meta, corpo = ler_frontmatter(ler(p))
+        meta["_corpo"] = corpo.strip()
+    cat = _catalogo(cfg).get(repo)
+    return catalogo.mesclar(meta, cat) if cat else meta
 
 
 def gerar_card(cfg, repo: str, g: dict) -> str:
@@ -128,6 +142,17 @@ def construir(cfg, forcar: bool = False) -> list[str]:
                                         ("controller", "endpoint", "tabela", "dbcontext", "worker", "handler")),
                                " ".join(i["nome"] for i in g["infra"])]),
         }
+    for nome, cat in _catalogo(cfg).items():  # repos só do catálogo: roteáveis, mas não clonados
+        if nome in repos:
+            continue
+        c = card(cfg, nome)
+        repos[nome] = {"sha": "-", "frameworks": [], "card": {k: c.get(k) for k in CAMPOS_CARD},
+                       "datadog_service": None, "pr": "auto", "infra": [], "nao_clonado": True,
+                       "vocab": " ".join([nome, str(c.get("resumo", ""))] + [
+                           str(x) for k in CAMPOS_CARD for x in (c.get(k) or []) if isinstance(c.get(k), list)])}
+    if _catalogo(cfg):
+        linhas.append(f"catálogo  {len(_catalogo(cfg))} repo(s) lidos; "
+                      f"{sum(1 for r in repos.values() if r.get('nao_clonado'))} só no catálogo (não clonados)")
     idx = specs.indexar(cfg)
     for sp in specs.ativas(idx):  # o vocabulário das specs ajuda a rotear pedidos de negócio
         for nome in sp.get("repos") or []:
@@ -174,9 +199,11 @@ def route(cfg, texto: str) -> list[str]:
     for s, nome, r, batidos in pont[:maximo]:
         escolhidos.append(nome)
         c = r["card"]
-        linhas.append(f"- {nome} (score {s:.2f}; termos: {', '.join(batidos[:6])})")
+        extra = "  [NÃO CLONADO: adicione ao metarepo.toml e rode metarepo sync]" if r.get("nao_clonado") else ""
+        linhas.append(f"- {nome} (score {s:.2f}; termos: {', '.join(batidos[:6])}){extra}")
         linhas.append(f"    resumo: {c.get('resumo') or '-'} | tipo: {c.get('tipo') or '-'} | "
-                      f"fw: {','.join(r['frameworks']) or '?'} | pr: {r['pr']}")
+                      f"fw: {','.join(r['frameworks']) or '?'} | pr: {r['pr']}"
+                      + (f" | depende de: {', '.join(c.get('depende_de') or [])}" if c.get("depende_de") else ""))
         sp = [x for x in g["specs"] if nome in (x.get("repos") or []) and x.get("status") != "obsoleta"]
         sp.sort(key=lambda x: -pontuar(q, f"{x.get('titulo')} {x.get('resumo')}"))
         for x in sp[:2]:

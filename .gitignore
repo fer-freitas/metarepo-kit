@@ -5,6 +5,7 @@
 # gerado / estado (regenerado pelo setup)
 .graphs/
 .worktrees/
+.wt/
 .evidencias/
 .metarepo/
 .claude/settings.json

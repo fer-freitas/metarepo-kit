@@ -34,6 +34,7 @@ def carregar(root: Path | None = None) -> dict:
     cfg.setdefault("workspace", {})
     cfg["workspace"].setdefault("pasta_repos", ".repos")
     cfg["workspace"].setdefault("pasta_specs", ".specs")
+    cfg["workspace"].setdefault("pasta_worktrees", ".worktrees")
     cfg.setdefault("repos", [])
     cfg.setdefault("ambientes", {})
     cfg.setdefault("versoes", {})

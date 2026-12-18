@@ -350,6 +350,32 @@ class E2E(unittest.TestCase):
         self.assertTrue((appdata / "devin/skills/outra-coisa").exists())
         (home / ".npmrc").unlink()
 
+    def test_21_catalogo_e_pasta_worktrees(self):
+        cat = self.ws / "catalog"
+        cat.mkdir(exist_ok=True)
+        (cat / "repos.yaml").write_text(
+            "repos:\n"
+            "  - name: notificacoes-lambda\n    dependencies: [pagamentos-api]\n    owner: squad-x\n"
+            "  - name: conciliacao-batch\n    description: Conciliação noturna de pagamentos com o banco\n"
+            "    dependencies: [pagamentos-api]\n", encoding="utf-8")
+        out = self.m("catalogo").stdout
+        self.assertIn("CATÁLOGO: 2 repo(s)", out, out)
+        self.assertIn("conciliacao-batch", out)
+        self.assertIn("só no catálogo", self.m("graph", "build").stdout)
+        rota = self.m("graph", "route", "conciliação noturna").stdout
+        self.assertIn("conciliacao-batch", rota, rota)
+        self.assertIn("NÃO CLONADO", rota)
+        imp = self.m("graph", "impacto", "pagamentos-api").stdout
+        self.assertIn("conciliacao-batch", imp, imp)
+        self.assertIn("depende_de:pagamentos-api", imp)
+        local = self.ws / "metarepo.local.toml"
+        original = local.read_text(encoding="utf-8") if local.exists() else ""
+        local.write_text(original + '\n[workspace]\npasta_worktrees = ".wt"\n', encoding="utf-8")
+        r = self.m("worktree", "criar", "notificacoes-lambda", "STRY-9")
+        self.assertIn(".wt", r.stdout, r.stdout + r.stderr)
+        self.assertTrue((self.ws / ".wt/STRY-9-notificacoes-lambda").exists())
+        local.write_text(original, encoding="utf-8")
+
 
 if __name__ == "__main__":
     unittest.main()

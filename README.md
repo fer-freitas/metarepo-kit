@@ -84,6 +84,7 @@ e o resto segue. Para continuar: `metarepo esteira retomar DEM-123`.
 | `metarepo checks <repo> <historia>` | acompanha o Actions; reexecuta só falha de infra; mostra falha real |
 | `metarepo esteira status <id>` | histórias, bloqueios, chamados, próxima |
 | `metarepo contexto` | quanto o workspace carrega sempre no contexto (avisa conteúdo dinâmico que quebra o cache) |
+| `metarepo catalogo` | o que o grafo lê do catálogo de repositórios (campos mapeados, repos fora do manifesto) |
 | `metarepo exec -- <comando>` | build/teste/terraform/docker com saída resumida; log completo em arquivo |
 | `metarepo diff <repo> <historia>` | o que mudou na história (stat + trechos), para revisar sem reler arquivos |
 | `metarepo datadog logs\|monitor` | logs agregados (erro + contagem + exemplo) e estado do monitor |
@@ -101,7 +102,7 @@ e o resto segue. Para continuar: `metarepo esteira retomar DEM-123`.
 | Motor | `tools/`, `hooks/`, `install.cmd` | sim, versão fixa (atualize trazendo um zip novo) |
 | Conhecimento do time (inclui as skills que vieram do pipflow) | `metarepo.toml`, `AGENTS.md`, `.agents/skills/`, `agents/`, `cards/`, `brain/`, `templates/` | sim |
 | Pessoal | `metarepo.local.toml`, `.claude/settings.local.json` | não |
-| Gerado e estado | `.repos/`, `.specs/`, `.graphs/`, `.worktrees/`, `.evidencias/`, `.metarepo/`, `.claude/settings.json`, `.devin/` | não |
+| Gerado e estado | `.repos/`, `.specs/`, `.graphs/`, worktrees (`.worktrees/` ou o nome em `pasta_worktrees`), `.evidencias/`, `.metarepo/`, `.claude/settings.json`, `.devin/` | não |
 
 ## Economia de tokens
 
