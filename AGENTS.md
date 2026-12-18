@@ -43,6 +43,7 @@ O comando `metarepo` (ou `python tools/run.py`) é a interface para tudo. A saí
 Pré-requisitos (chamados pelas skills, não escolhidos sozinhos): `metarepo-aws-login` e `metarepo-worktree`.
 
 ## Subagentes
+Só a esteira (contexto principal) chama subagentes. Um subagente nunca chama outro: dentro dele, use `metarepo graph` direto.
 - `analista`: análise pesada do refinamento (impacto, as-is, riscos); devolve resumo, detalhe em arquivo.
 - `executor`: uma história por instância, a partir do pacote (`metarepo esteira pacote`); devolve ~5 linhas.
 - `localizador`: rota + grafo local; devolve só caminhos, seções e plano.

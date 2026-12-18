@@ -51,7 +51,7 @@ Quando o chamado for resolvido: `metarepo esteira retomar <id>`.
 | pré-voo / análise | subagente `analista` (grafo, impacto, as-is) | resumo de ~30 linhas; detalhe em `analise.md` |
 | refino | `pipdocs` no principal, lendo só o resumo da análise + specs por seção | spec, plano de histórias |
 | desenvolvimento | subagente `executor` por história, a partir do pacote | ~5 linhas por história |
-| localização | subagente `localizador` (dentro do executor ou da análise) | arquivos:linha + plano |
+| localização | subagente `localizador` (chamado só pela esteira); dentro de outro subagente, `metarepo graph` direto | arquivos:linha + plano |
 | validação | subagente `validador` | veredito + evidência |
 | investigação | subagente `investigador` | diagnóstico de ~30 linhas |
 No modo completo, o desenvolvimento começa em contexto novo (sessão nova ou subagente), passando só `<id>`.

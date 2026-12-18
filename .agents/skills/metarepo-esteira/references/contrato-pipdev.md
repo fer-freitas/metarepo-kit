@@ -3,7 +3,7 @@
 ## Entrada
 Só o pacote `.metarepo/esteira/<id>/pacotes/<historia>.md` (gerado por `metarepo esteira pacote`), que já traz
 a seção da spec, os critérios, os padrões do repo, as premissas e as decisões. NÃO carregar o histórico do refinamento.
-Roda dentro do subagente `executor`, uma instância por história. Para arquivo:linha, use o subagente `localizador`.
+Roda dentro do subagente `executor`, uma instância por história. Para arquivo:linha, use `metarepo graph local` direto: um subagente não chama outro (Claude Code e Devin).
 
 ## Durante
 - Só na worktree `.worktrees/<historia>-<repo>`.

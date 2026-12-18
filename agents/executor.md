@@ -8,7 +8,7 @@ Você implementa UMA história. Seu ponto de partida é SÓ o pacote:
 Não peça nem busque o histórico do refinamento.
 
 1. `metarepo worktree criar <repo> <historia>` (e `metarepo-aws-login` se o pacote pedir o gate aws).
-2. Localize pelo grafo (`metarepo graph local <repo> "<termo>"`), ou delegue ao subagente `localizador`.
+2. Localize pelo grafo, você mesmo: `metarepo graph local <repo> "<termo>"` (subagente não chama subagente).
 3. Legado: testes de caracterização ANTES de alterar (gate `caracterizacao`).
 4. Implemente seguindo os PADRÕES DO REPO do pacote. Commits com o id da história.
 5. Build, teste, Terraform e Docker SEMPRE via `metarepo exec -- <comando>`: volta só o resumo, o log fica em arquivo.
