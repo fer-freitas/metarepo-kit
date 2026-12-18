@@ -22,7 +22,8 @@ O comando `metarepo` (ou `python tools/run.py`) é a interface para tudo. A saí
   O PR é criado pela Action. O agente **nunca** abre PR, exceto em repo com `pr = "manual"` (KaaS), e mesmo lá só via `metarepo push`.
 - Todas as skills (inclusive pipdocs e pipdev) vivem em `.agents/skills/` deste repo. Mudança em skill = commit aqui,
   validado por `metarepo skills validar`.
-- Proibido: `git push` direto, `--no-verify`, `gh pr create/merge`, `terraform destroy`, apply em produção.
+- Proibido: `git push` direto, `--no-verify`, `gh pr create/merge`, `terraform destroy`, apply em produção e git
+  destrutivo (`reset --hard`, `clean -f`, `branch -D`, `checkout --force`, `restore .`, `stash drop`, push forçado).
 - "Pronto" = gates aprovados (`metarepo validate`). Nunca declarar sucesso sem evidência.
 - Uma história por repo (regra da empresa). Feature + histórias saem da pipdocs via `metarepo esteira historias`.
 - Dúvida no meio da execução não para o fluxo: decida pelo padrão mais seguro e registre em `metarepo esteira decisao`.

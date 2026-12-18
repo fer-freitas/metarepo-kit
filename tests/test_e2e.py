@@ -71,12 +71,20 @@ class E2E(unittest.TestCase):
             {"tool_name": "Bash", "tool_input": {"command": "git commit --no-verify -m x"}},
             {"tool_name": "Bash", "tool_input": {"command": "gh pr create --fill"}},
             {"tool_name": "Bash", "tool_input": {"command": "terraform apply -var-file=prod.tfvars"}},
+            {"tool_name": "Bash", "tool_input": {"command": "git reset --hard HEAD~1"}},
+            {"tool_name": "Bash", "tool_input": {"command": "git clean -fd"}},
+            {"tool_name": "Bash", "tool_input": {"command": "git branch -D feature/x"}},
+            {"tool_name": "Bash", "tool_input": {"command": "git checkout --force main"}},
+            {"tool_name": "Bash", "tool_input": {"command": "git restore ."}},
+            {"tool_name": "Bash", "tool_input": {"command": "git stash drop"}},
         ]
         for b in bloqueios:
             r = self.m("hook", "pre", entrada=json.dumps(b))
             self.assertEqual(r.returncode, 2, b)
-        ok = {"tool_name": "Bash", "tool_input": {"command": "metarepo push pagamentos-api H1"}}
-        self.assertEqual(self.m("hook", "pre", entrada=json.dumps(ok)).returncode, 0)
+        for c in ("metarepo push pagamentos-api H1", "git checkout -b feature/y", "git restore src/A.cs",
+                  "git branch -d feature/x", "git stash push -m x"):
+            ok = {"tool_name": "Bash", "tool_input": {"command": c}}
+            self.assertEqual(self.m("hook", "pre", entrada=json.dumps(ok)).returncode, 0, c)
 
     def test_08_busca_cega_exige_grafo(self):
         estado = self.ws / ".metarepo/state/grafo_consultado"

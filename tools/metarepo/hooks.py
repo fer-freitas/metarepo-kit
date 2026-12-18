@@ -26,6 +26,9 @@ REGRAS_BASH = [
      "abrir/mesclar PR pelo agente é proibido (o PR é criado pela Action). "
      "No repo com pr=manual (KaaS) use: metarepo push"),
     (re.compile(r"\bterraform\s+destroy\b"), "terraform destroy é proibido para agentes."),
+    (re.compile(r"\bgit\s+(reset\s+--hard|clean\s+-\w*f|branch\s+-D|checkout\s+(-f|--force)\b|restore\s+(--\s+)?\.(\s|$)|"
+                r"stash\s+(drop|clear)|push\s+.*(--force|-f\b))"),
+     "comando git destrutivo (perde trabalho sem volta). Se for mesmo necessário, peça ao usuário para rodar."),
     (re.compile(r"\bterraform\s+apply\b.*\b(prod|prd|producao|production)\b", re.I),
      "apply em produção é ação irreversível: fica para o final, com aprovação humana."),
 ]
