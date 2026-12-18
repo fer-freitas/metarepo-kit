@@ -4,7 +4,21 @@ Workspace único para Claude Code e Devin Desktop trabalharem nos repos do time 
 **roteamento por grafo** e **gates determinísticos**. O motor é uma CLI em Python 3.11+ (só biblioteca padrão),
 pensada para Windows sem PowerShell.
 
-## Instalação (Windows)
+## Jeito fácil: já tenho metarepo (e pipflow) na empresa
+
+1. Extraia este kit numa pasta qualquer, fora do metarepo.
+2. Dê dois cliques em **`adotar.cmd`** e responda: a pasta do metarepo, a URL do pipflow e a subpasta das skills.
+   Ele faz tudo numa branch `unificacao`, sem enviar nada:
+   - guarda o `AGENTS.md` e o `.claude/settings.json` antigos em `docs/antigo/`;
+   - move as skills de `.claude/skills` para `.agents/skills` mantendo o histórico;
+   - copia o kit e junta o `.gitignore`;
+   - traz o pipflow com histórico e instala o comando `metarepo`.
+3. Abra o Claude Code ou o Devin no metarepo e diga: **"rode o onboarding do metarepo"**.
+   O agente junta as skills repetidas, traz as regras antigas que ainda valem, preenche o `metarepo.toml`
+   com você numa rodada só de perguntas e clona os repos.
+4. Confira e suba a branch pelo fluxo normal. Para desistir: `git checkout <sua-branch> && git branch -D unificacao`.
+
+## Instalação do zero (Windows)
 
 Pré-requisitos: Git for Windows, Python 3.11+, Docker Desktop. Recomendados: .NET SDK, Terraform, AWS CLI, GitHub CLI (`gh`).
 

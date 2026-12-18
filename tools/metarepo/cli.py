@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-__version__ = "1.4.0"
+__version__ = "1.5.0"
 
 
 _SAIDA: list[str] = []
@@ -106,6 +106,9 @@ def main(argv: list[str]) -> int:
 
     s = sub.add_parser("hook", help="uso interno dos hooks"); s.add_argument("tipo"); s.add_argument("extra", nargs="*")
     g = sub.add_parser("agentes").add_subparsers(dest="sub", required=True); g.add_parser("gerar")
+    s = sub.add_parser("adotar", help="aplica o kit num metarepo existente e traz o pipflow (tudo numa branch)")
+    s.add_argument("metarepo"); s.add_argument("--pipflow"); s.add_argument("--pasta-skills", default="")
+    s.add_argument("--branch-pipflow", default="main")
     s = sub.add_parser("unificar", help="traz o pipflow para dentro do metarepo, com histórico")
     s.add_argument("origem", help="URL ou pasta do repo pipflow"); s.add_argument("--branch", default="main")
     s.add_argument("--pasta-skills", default="", help="subpasta das skills no pipflow (vazio = repo todo)")
@@ -138,6 +141,10 @@ def main(argv: list[str]) -> int:
     if a.cmd == "setup":
         from . import setup
         return setup.executar(not a.sem_sync, not a.sem_grafo)
+    if a.cmd == "adotar":
+        from . import adotar
+        _p(adotar.adotar(a.metarepo, a.pipflow, a.pasta_skills, a.branch_pipflow))
+        return 0
     if a.cmd == "hook":
         from . import hooks
         return hooks.main(a.tipo, a.extra)

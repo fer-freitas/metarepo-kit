@@ -277,6 +277,40 @@ class E2E(unittest.TestCase):
         self.assertIn("quebra o cache", self.m("contexto").stdout)
         agents.write_text(original, encoding="utf-8")
 
+    def test_19_adotar_metarepo_existente(self):
+        mr = self.tmp / "metarepo-empresa"
+        (mr / ".claude/skills/metarepo-refinamento").mkdir(parents=True)
+        (mr / ".claude/skills/metarepo-refinamento/SKILL.md").write_text(
+            "---\nname: metarepo-refinamento\ndescription: Refina. Use quando refinar.\n---\n# r\n", encoding="utf-8")
+        (mr / ".claude/settings.json").write_text('{"permissions": {"deny": ["WebSearch"]}}')
+        (mr / "AGENTS.md").write_text("# Regras antigas\n- usar sempre o padrão X\n", encoding="utf-8")
+        (mr / ".gitignore").write_text(".repos/\nnode_modules/\n")
+        (mr / "scripts").mkdir()
+        (mr / "scripts/meu.sh").write_text("echo oi")
+        g = lambda *a: subprocess.run(["git", *a], cwd=mr, env=self.env, capture_output=True, text=True)  # noqa
+        g("init", "-q", "-b", "main"); g("add", "-A"); g("commit", "-qm", "metarepo antigo")
+        r = subprocess.run([sys.executable, str(KIT / "tools/run.py"), "adotar", str(mr), "--pipflow",
+                            str(self.tmp / "remotos/pipflow.git"), "--pasta-skills", "skills"],
+                           env={k: v for k, v in self.env.items() if k != "METAREPO_ROOT"}, capture_output=True, text=True)
+        out = r.stdout + r.stderr
+        self.assertIn("PRONTO", out, out)
+        self.assertEqual(g("rev-parse", "--abbrev-ref", "HEAD").stdout.strip(), "unificacao")
+        self.assertTrue((mr / ".agents/skills/metarepo-refinamento/SKILL.md").exists(), out)
+        self.assertTrue((mr / ".agents/skills/pipdocs/SKILL.md").exists(), out)
+        self.assertTrue((mr / ".agents/skills/metarepo-esteira/SKILL.md").exists())
+        self.assertIn("padrão X", (mr / "docs/antigo/AGENTS.md").read_text(encoding="utf-8"))
+        self.assertTrue((mr / "docs/antigo/claude-settings.json").exists())
+        self.assertEqual((mr / "CLAUDE.md").read_text().strip(), "@AGENTS.md")
+        self.assertTrue((mr / "scripts/meu.sh").exists())
+        gi = (mr / ".gitignore").read_text()
+        self.assertIn("node_modules/", gi); self.assertIn(".worktrees/", gi)
+        self.assertNotIn(".claude/settings.json", g("ls-files").stdout)
+        self.assertTrue((mr / ".claude/settings.json").exists())  # regenerado pelo setup
+        self.assertTrue((mr / ".claude/skills/pipdocs/SKILL.md").exists())  # junction/link
+        log = g("log", "--oneline").stdout
+        self.assertIn("adota metarepo-kit", log); self.assertIn("unifica pipflow", log)
+        self.assertEqual(g("status", "--porcelain").stdout.strip(), "")
+
 
 if __name__ == "__main__":
     unittest.main()

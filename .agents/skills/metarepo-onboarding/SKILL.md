@@ -11,10 +11,17 @@ Tudo roda localmente. Não envie código nem dados da empresa para fora.
 ## Passo 0 — linha de base
 `metarepo contexto` → anote o total. No Claude Code, rode também `/context`.
 
+## Passo 0.4 — regras antigas
+Se existir `docs/antigo/` (criado pelo `metarepo adotar`): traga para o `AGENTS.md` só as regras do antigo que ainda
+valem e não repetem as do kit, sempre curtas e sem nada dinâmico. Passe permissões e MCPs de
+`docs/antigo/claude-settings.json` para a seção `[agentes]` do `metarepo.toml`. Depois apague `docs/antigo/` e faça commit.
+
 ## Passo 0.5 — um projeto só (pipflow → metarepo)
 Se as skills ainda estão no repo pipflow: com o metarepo commitado e limpo, rode
 `metarepo unificar <url-do-pipflow> --pasta-skills <subpasta das skills>`.
-O histórico do pipflow é preservado. Depois: faça a triagem do que sobrou em `pipflow-legado/`, ajuste as referências
+O histórico do pipflow é preservado. Skill em CONFLITO (mesmo nome nos dois lados): mova a versão do pipflow
+com `git mv pipflow-legado/<caminho>/<skill> .agents/skills/<skill>-pipflow` e una as duas com
+`metarepo skills unir <skill> <skill>-pipflow --nome <skill>`. Depois: faça a triagem do que sobrou em `pipflow-legado/`, ajuste as referências
 apontadas, corrija o que o `metarepo skills validar` reprovar e arquive o repo pipflow com um README apontando para cá.
 
 ## Passo 0.6 — uma skill por etapa

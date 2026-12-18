@@ -20,16 +20,16 @@ RE_CAMINHO = re.compile(r"(pipflow/[\w./-]+|\.\./[\w./-]+|(?<![\w.])skills/[\w./
 
 
 def _git(args, root, check=True):
-    r = rodar(["git", *args], cwd=root, timeout=600)
+    ident = [] if rodar(["git", "config", "user.email"], cwd=root).stdout.strip() else \
+        ["-c", "user.name=metarepo", "-c", "user.email=metarepo@local"]
+    r = rodar(["git", *ident, *args], cwd=root, timeout=600)
     if check and r.returncode != 0:
         raise SystemExit(f"git {' '.join(args)} falhou:\n{r.stderr.strip()[-800:]}")
     return r
 
 
 def _commit(root, msg):
-    return _git(["-c", "user.name=metarepo", "-c", "user.email=metarepo@local", "commit", "-q", "-m", msg]
-                if not _git(["config", "user.email"], root, check=False).stdout.strip()
-                else ["commit", "-q", "-m", msg], root)
+    return _git(["commit", "-q", "-m", msg], root)
 
 
 def unificar(cfg, origem: str, branch: str = "main", pasta_skills: str = "", sobrescrever: bool = False) -> list[str]:
