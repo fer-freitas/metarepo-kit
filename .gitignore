@@ -1,0 +1,24 @@
+# repos do time e specs (clonados pelo metarepo sync)
+.repos/
+.specs/
+
+# gerado / estado (regenerado pelo setup)
+.graphs/
+.worktrees/
+.evidencias/
+.metarepo/
+.claude/settings.json
+.claude/agents/
+.claude/skills
+.claude/skills.bak-*
+.devin/hooks.v1.json
+.devin/agents/
+
+# pessoal
+metarepo.local.toml
+.claude/settings.local.json
+AGENTS.local.md
+
+# python
+__pycache__/
+*.pyc

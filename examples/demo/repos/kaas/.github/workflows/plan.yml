@@ -1,0 +1,8 @@
+name: plan
+on: [pull_request]
+jobs:
+  plan:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - run: terraform -chdir=clusters/dev fmt -check

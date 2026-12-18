@@ -1,0 +1,10 @@
+#!/bin/sh
+# metarepo: só deixa subir commit com gates aprovados para o mesmo SHA.
+# Instalado via core.hooksPath (não altera os repos do time). Roda no Git Bash no Windows.
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+PY="$(command -v python || command -v python3 || command -v py)"
+if [ -z "$PY" ]; then
+  echo "[metarepo] python não encontrado no PATH; push bloqueado." >&2
+  exit 1
+fi
+METAREPO_ROOT="$ROOT" exec "$PY" "$ROOT/tools/run.py" hook pre-push "$PWD"

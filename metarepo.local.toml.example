@@ -1,0 +1,13 @@
+# Configuração PESSOAL — copiada para metarepo.local.toml pelo install (fora do git).
+# Tudo aqui sobrescreve o metarepo.toml só na sua máquina.
+
+# [ambientes.dev]
+# perfil_aws = "meu-perfil-sso-dev"
+
+# [run]
+# porta_app = 5050
+
+# Para apontar um repo para outra URL só na sua máquina:
+# [[repos]]
+# nome = "exemplo-api"
+# url = "C:/dev/fork/exemplo-api"

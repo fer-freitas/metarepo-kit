@@ -1,0 +1,134 @@
+# Manifesto do metarepo — VERSIONADO, compartilhado pelo time.
+# Configuração pessoal (perfis AWS locais, portas) vai em metarepo.local.toml (fora do git).
+# Valores PREENCHER são completados no onboarding, dentro da empresa.
+
+[workspace]
+nome = "metarepo-squad"
+pasta_repos = ".repos"
+pasta_specs = ".specs"
+
+# ---------------------------------------------------------------- repos do time
+# pr = "auto"   → o PR é criado pela Action (padrão; agente nunca abre PR)
+# pr = "manual" → o agente abre o PR via `metarepo push` (só o KaaS)
+# tipo: servico | lambda | infra | kaas | lib
+[[repos]]
+nome = "exemplo-api"
+url = "https://github.com/PREENCHER/exemplo-api.git"
+branch = "main"
+dono = "squad"
+tipo = "servico"
+pr = "auto"
+datadog_service = "exemplo-api"
+
+[[repos]]
+nome = "kaas"
+url = "https://github.com/PREENCHER/kaas.git"
+branch = "main"
+dono = "squad"
+tipo = "kaas"
+pr = "manual"
+
+[specs]
+url = "https://github.com/PREENCHER/specs.git"
+branch = "main"
+
+# ---------------------------------------------------------------- ambientes (gate de conta AWS)
+[ambientes.dev]
+conta_aws = "PREENCHER"
+perfil_aws = "PREENCHER"
+regiao = "sa-east-1"
+
+[ambientes.hom]
+conta_aws = "PREENCHER"
+perfil_aws = "PREENCHER"
+regiao = "sa-east-1"
+
+[ambientes.prod]
+conta_aws = "PREENCHER"
+perfil_aws = "PREENCHER"
+regiao = "sa-east-1"
+
+# ---------------------------------------------------------------- política de versões (gate)
+[versoes]
+dotnet_sdk = "8.0"       # prefixo: 8.0 aceita 8.0.x
+terraform = "1.9"
+postgres = "16"          # mesma versão do RDS (usada no metarepo run)
+pacotes_proibidos = []
+
+[versoes.pacotes]        # pacote = prefixo de versão exigido
+# "Npgsql" = "8."
+# "AWSSDK.SQS" = "3.7"
+
+[testes]
+cobertura_minima = 0     # 0 = não exige
+filtro_caracterizacao = "Category=Caracterizacao"
+
+# ---------------------------------------------------------------- gates
+[gates]
+chaves_obrigatorias = []           # ex.: ["ConnectionStrings:Default", "Aws:Region"]
+ci_categorias = ["build", "teste", "lint", "terraform", "outro"]
+
+[gates.por_tipo]                   # gates padrão do `metarepo push` por tipo de repo
+servico = ["config", "versoes", "testes", "ci"]
+lambda  = ["config", "versoes", "testes", "ci"]
+infra   = ["versoes", "aws", "terraform", "ci"]
+kaas    = ["versoes", "aws", "terraform", "ci"]
+
+[gates.terraform]
+raizes = []                        # vazio = detecta pastas com main.tf
+var_file = "envs/{ambiente}.tfvars"
+init_args = []                     # ex.: ["-backend-config=envs/dev.backend.hcl"]
+
+# ---------------------------------------------------------------- contexto (orçamento)
+[contexto]
+route_max_repos = 3
+brain_max_tokens = 1500
+read_max_linhas = 400              # arquivo maior que isso só com trecho (offset/limit)
+
+# ---------------------------------------------------------------- agentes (Claude Code + Devin Desktop)
+[agentes]
+mcp_habilitados = ["datadog", "power-design"]
+negar = ["WebSearch", "WebFetch"]
+permitir = []
+
+[agentes.modelos]                  # sobrescreve o model dos subagentes ("herdar" = modelo da sessão)
+# localizador = "sonnet"
+# curador = "haiku"
+# executor = "herdar"
+
+[agentes.mcp_permitidas]           # filtro por substring do nome da ferramenta; o resto vai para deny
+datadog = ["log", "monitor"]
+# "power-design" = ["PREENCHER"]
+
+# ---------------------------------------------------------------- integrações
+[servicenow]
+# Script da skill metarepo-servicenow adaptado ao contrato (ver references/contrato-servicenow.md).
+# Vazio = modo rascunho: payloads ficam em .metarepo/outbox para revisão.
+comando = ""
+
+[datadog]
+site = "datadoghq.com"             # credenciais SÓ por variável de ambiente: DD_API_KEY e DD_APP_KEY
+max_eventos = 5000
+
+[github]
+prefixo_branch = "feature/"
+espera_pr_seg = 300
+timeout_checks_seg = 3600
+max_reexecucoes = 2
+# padroes_falha_infra = ["timed out", "ECONNRESET"]   # opcional: sobrescreve a lista padrão
+
+# ---------------------------------------------------------------- execução local
+[run]
+ambiente_aspnet = "Local"
+chave_conexao = "ConnectionStrings__Default"
+porta_app = 5000
+porta_postgres = 5432
+health_path = "/health"
+localstack_imagem = "localstack/localstack:3.8"
+seed = "db/seed"
+wiremock = "wiremock"
+
+[run.smoke]
+# exemplo-api = "curl -fsS http://localhost:5000/health"
+
+[run.env_extra]
