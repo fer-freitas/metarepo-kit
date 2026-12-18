@@ -210,7 +210,8 @@ class E2E(unittest.TestCase):
         log = g("log", "--oneline").stdout
         self.assertIn("unifica pipflow", log)
         self.assertGreaterEqual(len(log.splitlines()), 4)  # commits do pipflow preservados
-        self.assertIn("ERRO", self.m("unificar", str(self.tmp / "remotos/pipflow.git")).stdout)
+        retomada = self.m("unificar", str(self.tmp / "remotos/pipflow.git")).stdout
+        self.assertIn("retomando", retomada)
 
     def test_17_unir_skills_sobrepostas(self):
         sk = self.ws / ".agents/skills/metarepo-refinamento"
@@ -313,6 +314,7 @@ class E2E(unittest.TestCase):
         r2 = subprocess.run([sys.executable, str(KIT / "tools/run.py"), "adotar", str(mr)],
                             env={k: v for k, v in self.env.items() if k != "METAREPO_ROOT"}, capture_output=True, text=True)
         self.assertIn("PRONTO", r2.stdout, r2.stdout + r2.stderr)
+        self.assertNotIn("PAROU", r2.stdout)
         self.assertIn("padrão X", (mr / "docs/antigo/AGENTS.md").read_text(encoding="utf-8"))
 
 

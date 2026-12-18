@@ -133,7 +133,7 @@ def adotar(alvo: str, pipflow: str | None = None, pasta_skills: str = "", branch
         saida = (r.stdout + r.stderr).strip()
         linhas += ["", "PIPFLOW:"] + [f"  {l}" for l in saida.splitlines()
                                        if not l.startswith(("Próximos", "  1.", "  2.", "  3.", "  4.", "  5."))]
-        if "skill(s) em .agents/skills" not in saida:
+        if "skill(s) em .agents/skills" not in saida and "retomando" not in saida:
             _git(["merge", "--abort"], mr, check=False)
             return linhas + ["", "PAROU: o pipflow não foi trazido (veja o erro acima). O kit já está na branch "
                              f"{BRANCH}; corrija e rode de novo só esta parte:",

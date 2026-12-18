@@ -38,16 +38,20 @@ def unificar(cfg, origem: str, branch: str = "main", pasta_skills: str = "", sob
         return ["ERRO o metarepo precisa ser um repositório git (git init / clone) antes de unificar."]
     if _git(["status", "--porcelain", "--untracked-files=no"], root).stdout.strip():
         return ["ERRO há alterações não commitadas no metarepo. Faça commit antes de unificar."]
-    if (root / PASTA_IMPORT).exists():
-        return [f"ERRO {PASTA_IMPORT}/ já existe: a unificação já foi feita (ou ficou pela metade)."]
+    if (root / ".git" / "MERGE_HEAD").exists():
+        return ["ERRO há uma importação pela metade (merge em andamento). Rode: git merge --abort",
+                "e depois este comando de novo."]
     linhas = []
-
-    # 1. subtree merge com histórico
-    _git(["fetch", "-q", origem, branch], root)
-    _git(["merge", "-s", "ours", "--no-commit", "--allow-unrelated-histories", "FETCH_HEAD"], root)
-    _git(["read-tree", f"--prefix={PASTA_IMPORT}/", "-u", "FETCH_HEAD"], root)
-    _commit(root, f"unifica pipflow no metarepo (histórico preservado) — origem {origem}@{branch}")
-    linhas.append(f"OK   pipflow importado com histórico em {PASTA_IMPORT}/")
+    if (root / PASTA_IMPORT).exists():
+        # retomada: o pipflow já foi importado; só refaz a separação das skills (ex.: subpasta errada antes)
+        linhas.append(f"OK   pipflow já importado em {PASTA_IMPORT}/ — retomando a partir da separação das skills")
+    else:
+        # 1. subtree merge com histórico
+        _git(["fetch", "-q", origem, branch], root)
+        _git(["merge", "-s", "ours", "--no-commit", "--allow-unrelated-histories", "FETCH_HEAD"], root)
+        _git(["read-tree", f"--prefix={PASTA_IMPORT}/", "-u", "FETCH_HEAD"], root)
+        _commit(root, f"unifica pipflow no metarepo (histórico preservado) — origem {origem}@{branch}")
+        linhas.append(f"OK   pipflow importado com histórico em {PASTA_IMPORT}/")
 
     # 2. skills para .agents/skills
     base = root / PASTA_IMPORT / pasta_skills if pasta_skills else root / PASTA_IMPORT
