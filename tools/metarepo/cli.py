@@ -94,6 +94,7 @@ def main(argv: list[str]) -> int:
     x = g.add_parser("spec"); x.add_argument("id"); x.add_argument("spec_id")
     x = g.add_parser("historias"); x.add_argument("id"); x.add_argument("--plano", required=True)
     x.add_argument("--impactados", default="")
+    x.add_argument("--previa", action="store_true", help="valida e mostra o que será gravado, sem gravar")
     x = g.add_parser("validar-plano"); x.add_argument("id"); x.add_argument("--plano", required=True)
     x.add_argument("--impactados", default="")
     x = g.add_parser("avancar"); x.add_argument("id"); x.add_argument("historia"); x.add_argument("status")
@@ -261,7 +262,7 @@ def main(argv: list[str]) -> int:
         elif a.sub in ("historias", "validar-plano"):
             plano = json.loads(Path(a.plano).read_text(encoding="utf-8"))
             if a.sub == "historias":
-                linhas = e.criar_historias(cfg, a.id, plano, _lista(a.impactados))
+                linhas = e.criar_historias(cfg, a.id, plano, _lista(a.impactados), a.previa)
                 _p(linhas)
                 return 1 if linhas and linhas[0].startswith("GATE") else 0
             est = e.carregar(cfg, a.id)

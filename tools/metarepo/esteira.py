@@ -162,13 +162,37 @@ def ordenar(hs: list[dict]) -> list[dict]:
     return ordem
 
 
-def criar_historias(cfg, ident: str, plano: dict, impactados: list[str]) -> list[str]:
+def previa(cfg, e: dict, plano: dict) -> list[str]:
+    """O que SERÁ gravado no ServiceNow — para o checkpoint, sem gravar nada."""
+    f = plano["feature"]
+    l = ["PRÉVIA (nada foi gravado no ServiceNow)", f"Feature: {f.get('titulo')}"]
+    if f.get("descricao"):
+        l.append(f"  descrição: {str(f['descricao'])[:300]}")
+    for n, h in enumerate(ordenar(plano["historias"]), 1):
+        dep = f" (depois de: {', '.join(h.get('depende_de') or [])})" if h.get("depende_de") else ""
+        l.append(f"{n}. [{h['repo']}] {h['titulo']}{dep}")
+        l.append(f"   spec: {e.get('spec') or '-'} § {h.get('secao_spec') or '-'}")
+        l += [f"   - {c}" for c in h.get("criterios") or []]
+    bloqueadas = [c for c in e["chamados"] if c.get("historias")]
+    for c in bloqueadas:
+        l.append(f"bloqueio: chamado {c.get('id') or c['descricao']} → {', '.join(c['historias'])}")
+    if e["premissas"]:
+        l.append("premissas: " + "; ".join(p["texto"] for p in e["premissas"]))
+    if e["decisoes"]:
+        l.append("decisões tomadas sem perguntar: " + "; ".join(d["texto"] for d in e["decisoes"]))
+    l.append("Com o 'sim' do usuário: metarepo esteira historias <id> --plano <arquivo> --impactados <repos>")
+    return l
+
+
+def criar_historias(cfg, ident: str, plano: dict, impactados: list[str], so_previa: bool = False) -> list[str]:
     e = carregar(cfg, ident)
     idx = specs.indexar(cfg)
     sp = specs.achar(idx, e["spec"]) if e.get("spec") else None
     erros = validar_plano(cfg, plano, impactados, sp)
     if erros:
         return ["GATE HISTÓRIAS REPROVADO:"] + [f"  - {x}" for x in erros]
+    if so_previa:
+        return previa(cfg, e, plano)
     fe = servicenow.chamar(cfg, "criar-feature", {"demanda": ident, "spec": e.get("spec"), **plano["feature"]})
     linhas = [f"OK   feature {fe['id']}" + (" (rascunho em .metarepo/outbox)" if fe.get("rascunho") else "")]
     e["feature"], e["historias"] = fe["id"], []

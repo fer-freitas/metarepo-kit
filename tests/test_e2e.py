@@ -116,6 +116,11 @@ class E2E(unittest.TestCase):
         p.write_text(json.dumps(bom))
         self.m("esteira", "chamado", "DEM-1", "--tipo", "acesso", "--descricao", "acesso ao tópico",
                "--prazo", "5", "--historias", "notificacoes-lambda", "--abrir")
+        pv = self.m("esteira", "historias", "DEM-1", "--plano", str(p), "--impactados",
+                    "pagamentos-api,notificacoes-lambda", "--previa").stdout
+        self.assertIn("PRÉVIA (nada foi gravado", pv)
+        self.assertIn("1. [pagamentos-api] Publicar evento", pv)
+        self.assertFalse(list((self.ws / ".metarepo/outbox").glob("*criar-feature*")))
         r = self.m("esteira", "historias", "DEM-1", "--plano", str(p), "--impactados",
                    "pagamentos-api,notificacoes-lambda")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
