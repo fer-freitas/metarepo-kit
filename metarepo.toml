@@ -110,6 +110,11 @@ comando = ""
 site = "datadoghq.com"             # credenciais SÓ por variável de ambiente: DD_API_KEY e DD_APP_KEY
 max_eventos = 5000
 
+[globais]
+# nomes de skills/subagentes antigos (ex.: do pipflow) que não existem mais no metarepo mas ainda
+# podem estar instalados globalmente nas máquinas do time; o setup avisa e `metarepo globais --limpar` remove.
+nomes_antigos = []
+
 [github]
 prefixo_branch = "feature/"
 espera_pr_seg = 300

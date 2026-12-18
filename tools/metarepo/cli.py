@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-__version__ = "1.5.0"
+__version__ = "1.6.0"
 
 
 _SAIDA: list[str] = []
@@ -106,6 +106,8 @@ def main(argv: list[str]) -> int:
 
     s = sub.add_parser("hook", help="uso interno dos hooks"); s.add_argument("tipo"); s.add_argument("extra", nargs="*")
     g = sub.add_parser("agentes").add_subparsers(dest="sub", required=True); g.add_parser("gerar")
+    s = sub.add_parser("globais", help="cópias globais antigas que duplicam o metarepo (instalador do pipflow)")
+    s.add_argument("--limpar", action="store_true", help="move para backup em ~/.metarepo-backup")
     s = sub.add_parser("adotar", help="aplica o kit num metarepo existente e traz o pipflow (tudo numa branch)")
     s.add_argument("metarepo"); s.add_argument("--pipflow"); s.add_argument("--pasta-skills", default="")
     s.add_argument("--branch-pipflow", default="main")
@@ -308,6 +310,9 @@ def main(argv: list[str]) -> int:
         else:
             for l in metricas.resumo(cfg, getattr(a, "id", None)):
                 print(l)
+    elif a.cmd == "globais":
+        from . import globais
+        _p(globais.verificar(cfg, a.limpar))
     elif a.cmd == "unificar":
         from . import unificar
         _p(unificar.unificar(cfg, a.origem, a.branch, a.pasta_skills, a.sobrescrever))

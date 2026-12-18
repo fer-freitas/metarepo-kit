@@ -72,6 +72,9 @@ def executar(fazer_sync: bool = True, fazer_grafo: bool = True) -> int:
         hook.chmod(hook.stat().st_mode | stat.S_IEXEC)
     for l in instalar_comando(root):
         print(l)
+    from . import globais
+    for l in globais.verificar(cfg):
+        print(l)
     if fazer_sync and cfg["repos"]:
         print("\nsincronizando repos...")
         for l in sync.sincronizar(cfg):

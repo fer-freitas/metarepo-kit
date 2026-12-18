@@ -317,6 +317,26 @@ class E2E(unittest.TestCase):
         self.assertNotIn("PAROU", r2.stdout)
         self.assertIn("padrão X", (mr / "docs/antigo/AGENTS.md").read_text(encoding="utf-8"))
 
+    def test_20_globais_duplicados(self):
+        appdata = self.tmp / "appdata"
+        (appdata / "devin/skills/metarepo-esteira").mkdir(parents=True)
+        (appdata / "devin/agents").mkdir(parents=True)
+        (appdata / "devin/agents/executor.md").write_text("x")
+        (appdata / "devin/skills/outra-coisa").mkdir(parents=True)
+        home = Path(self.env["HOME"]); home.mkdir(parents=True, exist_ok=True)
+        (home / ".npmrc").write_text("registry=x\nstrict-ssl=false\n")
+        env = {**self.env, "APPDATA": str(appdata)}
+        run = lambda *a: subprocess.run([sys.executable, str(self.ws / "tools/run.py"), *a], cwd=self.ws, env=env,  # noqa
+                                        capture_output=True, text=True).stdout
+        out = run("globais")
+        self.assertIn("2 cópia(s) global(is)", out, out)
+        self.assertIn("strict-ssl=false", out)
+        out = run("globais", "--limpar")
+        self.assertIn("movidas para", out)
+        self.assertFalse((appdata / "devin/skills/metarepo-esteira").exists())
+        self.assertTrue((appdata / "devin/skills/outra-coisa").exists())
+        (home / ".npmrc").unlink()
+
 
 if __name__ == "__main__":
     unittest.main()
