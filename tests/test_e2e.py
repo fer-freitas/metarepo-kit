@@ -352,22 +352,35 @@ class E2E(unittest.TestCase):
 
     def test_21_catalogo_e_pasta_worktrees(self):
         cat = self.ws / "catalog"
-        cat.mkdir(exist_ok=True)
-        (cat / "repos.yaml").write_text(
-            "repos:\n"
-            "  - name: notificacoes-lambda\n    dependencies: [pagamentos-api]\n    owner: squad-x\n"
-            "  - name: conciliacao-batch\n    description: Conciliação noturna de pagamentos com o banco\n"
-            "    dependencies: [pagamentos-api]\n", encoding="utf-8")
+        (cat / "conciliacao-batch").mkdir(parents=True, exist_ok=True)
+        (cat / "conciliacao-batch/main.tf").write_text(
+            'data "aws_sqs_queue" "entrada" {\n  name = "pagamentos-criados"\n}\n'
+            'resource "aws_s3_bucket" "relatorios" {\n  bucket = "conciliacao-relatorios"\n}\n')
+        (cat / "conciliacao-batch/Dockerfile").write_text('FROM base\nENV TOPICO_SAIDA="pagamentos"\n')
+        (cat / "conciliacao-batch/iupipes.yml").write_text(
+            "app:\n  name: conciliacao-batch\n  owner: squad-x\ndeploy:\n  namespace: xv9-conciliacao\n"
+            "  env:\n    - name: FILA\n      value: pagamentos-criados\n", encoding="utf-8")
+        (cat / "notificacoes-lambda").mkdir(exist_ok=True)
+        (cat / "notificacoes-lambda/iupipes.yml").write_text("app:\n  name: notificacoes\n  owner: squad-x\n")
+        chaves = self.m("catalogo", "chaves", "*iupipes*").stdout
+        self.assertIn("app.name", chaves, chaves)
+        self.assertNotIn("xv9-conciliacao", chaves)  # só nomes, nunca valores
+        local = self.ws / "metarepo.local.toml"
+        base = local.read_text(encoding="utf-8") if local.exists() else ""
+        local.write_text(base + '\n[catalogo.campos]\nservicos = "app.name"\ndono = "app.owner"\n', encoding="utf-8")
         out = self.m("catalogo").stdout
         self.assertIn("CATÁLOGO: 2 repo(s)", out, out)
-        self.assertIn("conciliacao-batch", out)
-        self.assertIn("só no catálogo", self.m("graph", "build").stdout)
-        rota = self.m("graph", "route", "conciliação noturna").stdout
+        self.assertIn("servicos    em 2/2", out)
+        b = self.m("graph", "build").stdout
+        self.assertIn("só no catálogo", b, b)
+        self.assertIn("relacionamento(s) inferidos", b)
+        rota = self.m("graph", "route", "conciliação relatórios").stdout
         self.assertIn("conciliacao-batch", rota, rota)
         self.assertIn("NÃO CLONADO", rota)
         imp = self.m("graph", "impacto", "pagamentos-api").stdout
         self.assertIn("conciliacao-batch", imp, imp)
-        self.assertIn("depende_de:pagamentos-api", imp)
+        self.assertIn("pagamentos-criados", imp)
+        local.write_text(base, encoding="utf-8")
         local = self.ws / "metarepo.local.toml"
         original = local.read_text(encoding="utf-8") if local.exists() else ""
         local.write_text(original + '\n[workspace]\npasta_worktrees = ".wt"\n', encoding="utf-8")

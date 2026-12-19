@@ -1,5 +1,8 @@
 # Atualização: catálogo como fonte do grafo, pasta `.wt` e migração de `specs/`
 
+> **Catálogo: use `catalogo-iupipes.md`** (o catálogo é extraído dos repos: Terraform, Dockerfile, iupipes).
+> Deste arquivo valem só os itens 1.3, 1.4, 1.6 (`pasta_worktrees`), 1.7 e a PARTE 4 (migração de `specs/`).
+
 Cole o bloco abaixo no agente (Claude Code ou Devin), dentro do metarepo.
 
 ````

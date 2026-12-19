@@ -5,7 +5,7 @@ import argparse
 import json
 from pathlib import Path
 
-__version__ = "1.7.0"
+__version__ = "1.8.0"
 
 
 _SAIDA: list[str] = []
@@ -109,7 +109,9 @@ def main(argv: list[str]) -> int:
     g = sub.add_parser("agentes").add_subparsers(dest="sub", required=True); g.add_parser("gerar")
     s = sub.add_parser("globais", help="cópias globais antigas que duplicam o metarepo (instalador do pipflow)")
     s.add_argument("--limpar", action="store_true", help="move para backup em ~/.metarepo-backup")
-    sub.add_parser("catalogo", help="o que o grafo lê do catálogo de repositórios")
+    s = sub.add_parser("catalogo", help="o que o grafo lê do catálogo de repositórios")
+    s.add_argument("acao", nargs="?", choices=["resumo", "chaves"], default="resumo")
+    s.add_argument("filtro", nargs="?", help='para "chaves": padrão de arquivo, ex.: "*iupipes*"')
     s = sub.add_parser("adotar", help="aplica o kit num metarepo existente e traz o pipflow (tudo numa branch)")
     s.add_argument("metarepo"); s.add_argument("--pipflow"); s.add_argument("--pasta-skills", default="")
     s.add_argument("--branch-pipflow", default="main")
@@ -317,7 +319,7 @@ def main(argv: list[str]) -> int:
         _p(globais.verificar(cfg, a.limpar))
     elif a.cmd == "catalogo":
         from . import catalogo
-        _p(catalogo.resumo(cfg))
+        _p(catalogo.chaves(cfg, a.filtro) if a.acao == "chaves" else catalogo.resumo(cfg))
     elif a.cmd == "unificar":
         from . import unificar
         _p(unificar.unificar(cfg, a.origem, a.branch, a.pasta_skills, a.sobrescrever))

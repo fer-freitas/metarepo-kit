@@ -35,10 +35,14 @@ branch = "main"
 
 # ---------------------------------------------------------------- catálogo de repositórios (fonte do grafo)
 [catalogo]
-pasta = "catalog"                # JSON, YAML ou Markdown com frontmatter; um ou vários repos por arquivo
-[catalogo.campos]                # só se o nome no catálogo for diferente (aceita caminho com ponto: "meta.owner")
-# depende_de = "dependencias"
-# publica = "eventos.publica"
+pasta = "catalog"                # saída do script que extrai Terraform, Dockerfile, iupipes... dos repos
+nivel_repo = 1                   # catalog/<repo>/... = 1; catalog/<tipo>/<repo>/... = 2
+# padrao_repo = "^[^/]+/(?P<repo>[^/]+)/"   # alternativa: regex com o grupo "repo"
+arquivos_campos = "*iupipes*"    # onde procurar os campos abaixo
+[catalogo.campos]                # campo do card = caminho no YAML (veja: metarepo catalogo chaves "*iupipes*")
+# servicos = "app.name"
+# depende_de = "dependencies[]"
+# dono = "owner"
 
 # ---------------------------------------------------------------- ambientes (gate de conta AWS)
 [ambientes.dev]

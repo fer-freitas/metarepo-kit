@@ -71,7 +71,7 @@ def card(cfg, repo: str) -> dict:
         meta, corpo = ler_frontmatter(ler(p))
         meta["_corpo"] = corpo.strip()
     cat = _catalogo(cfg).get(repo)
-    return catalogo.mesclar(meta, cat) if cat else meta
+    return catalogo.mesclar(meta, cat["campos"]) if cat else meta
 
 
 def gerar_card(cfg, repo: str, g: dict) -> str:
@@ -142,17 +142,39 @@ def construir(cfg, forcar: bool = False) -> list[str]:
                                         ("controller", "endpoint", "tabela", "dbcontext", "worker", "handler")),
                                " ".join(i["nome"] for i in g["infra"])]),
         }
-    for nome, cat in _catalogo(cfg).items():  # repos só do catálogo: roteáveis, mas não clonados
+    cat = _catalogo(cfg)
+    for nome, e in cat.items():  # repos só do catálogo: roteáveis e com infra, mas não clonados
         if nome in repos:
+            repos[nome]["infra"] += [i for i in e["infra"] if i["nome"] not in {x["nome"] for x in repos[nome]["infra"]}]
             continue
         c = card(cfg, nome)
         repos[nome] = {"sha": "-", "frameworks": [], "card": {k: c.get(k) for k in CAMPOS_CARD},
-                       "datadog_service": None, "pr": "auto", "infra": [], "nao_clonado": True,
+                       "datadog_service": None, "pr": "auto", "infra": e["infra"], "nao_clonado": True,
                        "vocab": " ".join([nome, str(c.get("resumo", ""))] + [
-                           str(x) for k in CAMPOS_CARD for x in (c.get(k) or []) if isinstance(c.get(k), list)])}
-    if _catalogo(cfg):
-        linhas.append(f"catálogo  {len(_catalogo(cfg))} repo(s) lidos; "
-                      f"{sum(1 for r in repos.values() if r.get('nao_clonado'))} só no catálogo (não clonados)")
+                           str(x) for k in CAMPOS_CARD for x in (c.get(k) or []) if isinstance(c.get(k), list)]
+                           + [i["nome"] for i in e["infra"]])}
+    # relacionamentos: valores de config (iupipes, ENV, appsettings) que citam recursos de outro repo
+    from . import catalogo as _cat
+    recursos = {n: {i["nome"] for i in r["infra"] if not i.get("extra", {}).get("externo")}
+                for n, r in repos.items()}
+    valores = {n: {"valores": list(e["valores"])} for n, e in cat.items()}
+    for n in repos:
+        if not repos[n].get("nao_clonado"):
+            g = ler_json(next(iter(sorted(_graphs_dir(cfg).glob(f"{n}@*.json"))), Path("-")), {}) or {}
+            vs = [str(v) for chaves in (g.get("configs") or {}).values() for v in chaves.values() if isinstance(v, str)]
+            valores.setdefault(n, {"valores": []})["valores"] += vs
+    rel = _cat.cruzar(recursos, valores)
+    n_rel = 0
+    for repo, donos in rel.items():
+        cc = repos[repo]["card"]
+        cc["depende_de"] = sorted(set(cc.get("depende_de") or []) | set(donos))
+        cc["consome"] = sorted(set(cc.get("consome") or []) | {r for rs in donos.values() for r in rs})
+        repos[repo]["vocab"] += " " + " ".join(donos)
+        n_rel += len(donos)
+    if cat:
+        linhas.append(f"catálogo  {len(cat)} repo(s) lidos; "
+                      f"{sum(1 for r in repos.values() if r.get('nao_clonado'))} só no catálogo (não clonados); "
+                      f"{n_rel} relacionamento(s) inferidos por nome de recurso")
     idx = specs.indexar(cfg)
     for sp in specs.ativas(idx):  # o vocabulário das specs ajuda a rotear pedidos de negócio
         for nome in sp.get("repos") or []:

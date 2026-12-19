@@ -1,122 +1,171 @@
-"""Catálogo de repositórios do time como fonte do grafo global.
+"""Catálogo do time (extraído por script: Terraform, Dockerfile, iupipes...) como fonte do grafo global.
 
-Lê a pasta do catálogo (JSON, YAML ou Markdown com frontmatter), mapeia os campos para os do card
-(resumo, depende_de, publica, consome, filas, tópicos, tabelas, serviços, dono, url) e entrega ao grafo.
-Assim existe UM grafo só: o catálogo descreve os relacionamentos, o código (Terraform, .NET) completa.
+Não depende do formato de cada tipo de repo:
+- agrupa os arquivos por repo (pelo nível de pasta ou por regex configurável);
+- Terraform: recursos (filas, tópicos, buckets, lambdas, ECS, banco) e `data` (o que o repo consome);
+- Dockerfile: imagem base, porta, variáveis ENV;
+- YAML/JSON (iupipes, manifestos): campos mapeados em [catalogo.campos] + todos os valores de texto,
+  que são cruzados com os nomes de recursos dos outros repos para achar relacionamentos.
+`metarepo catalogo chaves` lista só os NOMES dos campos encontrados (sem valores) para configurar o mapeamento.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
+import re
+from collections import Counter
 from pathlib import Path
 
-from .util import ler, ler_frontmatter, yaml
+from .localgraph import RE_TF_DATA, RE_TF_NAME, RE_TF_RES, TIPOS_TF
+from .util import yaml
 
-PADRAO = {
-    "nome": ["nome", "name", "repo", "repositorio", "id"],
-    "resumo": ["resumo", "descricao", "description", "summary", "proposito"],
-    "depende_de": ["depende_de", "dependencias", "dependencies", "depends_on"],
-    "publica": ["publica", "produz", "publishes", "produces", "eventos_publicados"],
-    "consome": ["consome", "consumes", "eventos_consumidos"],
-    "servicos": ["servicos", "services", "datadog_service", "service"],
-    "filas": ["filas", "queues", "sqs"],
-    "topicos": ["topicos", "topics", "sns"],
-    "buckets": ["buckets", "s3"],
-    "tabelas": ["tabelas", "tables", "banco", "database"],
-    "dono": ["dono", "owner", "squad", "time"],
-    "url": ["url", "repo_url", "git", "clone_url"],
-    "tipo": ["tipo", "type", "kind"],
-}
 LISTAS = {"depende_de", "publica", "consome", "servicos", "filas", "topicos", "buckets", "tabelas"}
+RE_ENV = re.compile(r"^\s*ENV\s+(\w+)[ =]\s*\"?([^\"\n]+)\"?", re.M)
 
 
-def _pegar(d: dict, caminho: str):
-    atual = d
-    for parte in caminho.split("."):
-        if not isinstance(atual, dict) or parte not in atual:
-            return None
-        atual = atual[parte]
-    return atual
+def _cfg(cfg) -> dict:
+    return cfg.get("catalogo", {})
 
 
-def _como_lista(v) -> list[str]:
-    if v is None or v == "":
-        return []
-    if isinstance(v, str):
-        return [x.strip() for x in v.replace(";", ",").split(",") if x.strip()]
-    if isinstance(v, dict):
-        return [str(k) for k in v]
-    if isinstance(v, list):
-        out = []
-        for x in v:
-            if isinstance(x, dict):
-                x = next((x[k] for k in ("nome", "name", "repo", "id") if k in x), None)
-            if x not in (None, ""):
-                out.append(str(x))
-        return out
-    return [str(v)]
+def _pasta(cfg) -> Path:
+    return Path(cfg["_root"]) / _cfg(cfg).get("pasta", "catalog")
 
 
-def _entradas_brutas(pasta: Path) -> list[dict]:
-    itens = []
-    for p in sorted(pasta.rglob("*")):
-        if not p.is_file() or ".git" in p.parts:
-            continue
-        try:
-            if p.suffix.lower() == ".json":
-                dados = json.loads(p.read_text(encoding="utf-8-sig"))
-            elif p.suffix.lower() in (".yml", ".yaml"):
-                dados = yaml.safe_load(p.read_text(encoding="utf-8"))
-            elif p.suffix.lower() == ".md":
-                dados, _ = ler_frontmatter(ler(p))
-                if dados and not any(k in dados for k in PADRAO["nome"]):
-                    dados["nome"] = p.stem
-            else:
-                continue
-        except (json.JSONDecodeError, yaml.YAMLError):
-            continue
-        if isinstance(dados, dict):
-            lista = next((dados[k] for k in ("repos", "repositorios", "items", "itens", "componentes")
-                          if isinstance(dados.get(k), list)), None)
-            if lista is not None:
-                itens += [x for x in lista if isinstance(x, dict)]
-            elif any(k in dados for k in PADRAO["nome"]):
-                itens.append(dados)
-            else:  # {"repo-a": {...}, "repo-b": {...}}
-                itens += [{"nome": k, **v} for k, v in dados.items() if isinstance(v, dict)]
-        elif isinstance(dados, list):
-            itens += [x for x in dados if isinstance(x, dict)]
-    return itens
+def _repo_de(cfg, rel: Path) -> str | None:
+    c = _cfg(cfg)
+    if c.get("padrao_repo"):
+        m = re.search(c["padrao_repo"], rel.as_posix())
+        return m.group("repo") if m else None
+    nivel = int(c.get("nivel_repo", 1))
+    return rel.parts[nivel - 1] if len(rel.parts) > nivel else None
+
+
+def _arquivos(cfg):
+    base = _pasta(cfg)
+    if not base.exists():
+        return
+    for p in sorted(base.rglob("*")):
+        if p.is_file() and ".git" not in p.parts:
+            repo = _repo_de(cfg, p.relative_to(base))
+            if repo:
+                yield repo, p
+
+
+def _achatar(d, prefixo=""):
+    if isinstance(d, dict):
+        for k, v in d.items():
+            yield from _achatar(v, f"{prefixo}.{k}" if prefixo else str(k))
+    elif isinstance(d, list):
+        for x in d:
+            yield from _achatar(x, f"{prefixo}[]")
+    else:
+        yield prefixo, d
+
+
+def _estruturado(p: Path):
+    try:
+        t = p.read_text(encoding="utf-8-sig", errors="replace")
+        if p.suffix.lower() == ".json":
+            return json.loads(t)
+        if p.suffix.lower() in (".yml", ".yaml"):
+            docs = [d for d in yaml.safe_load_all(t) if d is not None]
+            return docs[0] if len(docs) == 1 else {"docs": docs}
+    except (json.JSONDecodeError, yaml.YAMLError, UnicodeError):
+        return None
+    return None
+
+
+def _casa(arquivo: Path, padrao: str) -> bool:
+    return fnmatch.fnmatch(arquivo.name.lower(), padrao.lower()) or fnmatch.fnmatch(arquivo.as_posix().lower(), padrao.lower())
+
+
+def _valor_mapeado(plano: dict, caminho: str):
+    if caminho in plano:
+        return plano[caminho]
+    alvo = re.compile("^" + re.escape(caminho).replace(r"\*", "[^.]+") + r"(\[\])*$")
+    achados = [v for k, v in plano.items() if alvo.match(k)]
+    return achados or None
 
 
 def carregar(cfg) -> dict[str, dict]:
-    """{repo: campos no formato do card} a partir do catálogo."""
-    ccfg = cfg.get("catalogo", {})
-    pasta = Path(cfg["_root"]) / ccfg.get("pasta", "catalog")
-    if not pasta.exists():
-        return {}
-    mapa = {k: ([ccfg["campos"][k]] if k in ccfg.get("campos", {}) else v) for k, v in PADRAO.items()}
-    out = {}
-    for bruto in _entradas_brutas(pasta):
-        nome = next((str(_pegar(bruto, c)) for c in mapa["nome"] if _pegar(bruto, c)), None)
-        if not nome:
-            continue
-        nome = nome.rstrip("/").split("/")[-1].removesuffix(".git")
-        item = {}
-        for campo, origens in mapa.items():
-            if campo == "nome":
+    """{repo: {"campos": {...card...}, "infra": [...], "valores": [...], "arquivos": n}}"""
+    c = _cfg(cfg)
+    mapa: dict = c.get("campos", {})          # campo_do_card = "caminho.no.yaml" (aceita *)
+    filtro = c.get("arquivos_campos", "*")    # em quais arquivos procurar os campos (ex.: "*iupipes*")
+    out: dict[str, dict] = {}
+    for repo, p in _arquivos(cfg):
+        e = out.setdefault(repo, {"campos": {}, "infra": [], "valores": set(), "arquivos": 0})
+        e["arquivos"] += 1
+        nome = p.name.lower()
+        if p.suffix.lower() == ".tf":
+            t = p.read_text(encoding="utf-8", errors="replace")
+            for rx, externo in ((RE_TF_RES, False), (RE_TF_DATA, True)):
+                for m in rx.finditer(t):
+                    if m.group(1) not in TIPOS_TF:
+                        continue
+                    nm = RE_TF_NAME.search(m.group(3))
+                    e["infra"].append({"id": f"{'data.' if externo else ''}{m.group(1)}.{m.group(2)}",
+                                       "tipo": TIPOS_TF[m.group(1)], "nome": nm.group(1) if nm else m.group(2),
+                                       "arquivo": f"catalog:{p.name}", "linha": 0,
+                                       "extra": {"recurso": m.group(1), "externo": externo}})
+        elif nome == "dockerfile" or nome.startswith("dockerfile."):
+            t = p.read_text(encoding="utf-8", errors="replace")
+            e["valores"].update(v.strip() for _, v in RE_ENV.findall(t))
+        else:
+            dados = _estruturado(p)
+            if dados is None:
                 continue
-            v = next((_pegar(bruto, c) for c in origens if _pegar(bruto, c) not in (None, "", [])), None)
-            if v is None:
-                continue
-            item[campo] = _como_lista(v) if campo in LISTAS else str(v)
-        out[nome] = item
+            plano = {}
+            for k, v in _achatar(dados):
+                if isinstance(v, (str, int, float)) and str(v).strip():
+                    plano.setdefault(k, []).append(str(v).strip())
+                    e["valores"].add(str(v).strip())
+            plano = {k: (v if len(v) > 1 else v[0]) for k, v in plano.items()}
+            if _casa(p, filtro):
+                for campo, caminho in mapa.items():
+                    v = _valor_mapeado(plano, caminho)
+                    if v is None:
+                        continue
+                    vals = []
+                    for x in (v if isinstance(v, list) else [v]):
+                        vals += x if isinstance(x, list) else [x]
+                    if campo in LISTAS:
+                        e["campos"][campo] = sorted(set(e["campos"].get(campo, [])) | set(map(str, vals)))
+                    elif vals:
+                        e["campos"].setdefault(campo, str(vals[0]))
+    for e in out.values():
+        e["valores"] = sorted(e["valores"])
+        por = lambda t: sorted({i["nome"] for i in e["infra"] if i["tipo"] == t and not i["extra"]["externo"]})  # noqa
+        for campo, tipo in (("filas", "fila"), ("topicos", "topico"), ("buckets", "bucket")):
+            if por(tipo):
+                e["campos"][campo] = sorted(set(e["campos"].get(campo, [])) | set(por(tipo)))
+        ext = {i["nome"] for i in e["infra"] if i["extra"]["externo"]}
+        if ext:
+            e["campos"]["consome"] = sorted(set(e["campos"].get("consome", [])) | ext)
     return out
 
 
-def mesclar(card: dict, cat: dict) -> dict:
-    """Card manual tem prioridade nos textos; listas viram a união das duas fontes."""
+def cruzar(repos_recursos: dict[str, set[str]], cat: dict[str, dict]) -> dict[str, dict[str, set[str]]]:
+    """Valores de config de um repo que citam recursos de OUTRO repo → relacionamento {repo: {dono: {recurso}}}."""
+    rel: dict[str, dict[str, set[str]]] = {}
+    for repo, e in cat.items():
+        vals = e["valores"]
+        for dono, recursos in repos_recursos.items():
+            if dono == repo:
+                continue
+            for r in recursos:
+                if len(r) < 4:
+                    continue
+                rx = re.compile(rf"(^|[/:._=\s-]){re.escape(r)}($|[/:._\s-])")
+                if any(v == r or rx.search(v) for v in vals):
+                    rel.setdefault(repo, {}).setdefault(dono, set()).add(r)
+    return rel
+
+
+def mesclar(card: dict, campos: dict) -> dict:
+    """Card manual tem prioridade nos textos; listas viram a união."""
     m = dict(card)
-    for k, v in cat.items():
+    for k, v in campos.items():
         if k in LISTAS:
             m[k] = sorted(set(m.get(k) or []) | set(v))
         elif not m.get(k) or str(m.get(k)).startswith("PREENCHER"):
@@ -124,22 +173,43 @@ def mesclar(card: dict, cat: dict) -> dict:
     return m
 
 
+def chaves(cfg, filtro: str | None = None, limite: int = 80) -> list[str]:
+    """Só os NOMES dos campos (sem valores) e em quantos repos aparecem — para montar [catalogo.campos]."""
+    cont, repos_por = Counter(), {}
+    for repo, p in _arquivos(cfg):
+        if filtro and not _casa(p, filtro):
+            continue
+        dados = _estruturado(p)
+        if dados is None:
+            continue
+        for k in {k for k, _ in _achatar(dados)}:
+            k = re.sub(r"\.\d+", "", k)
+            if repo not in repos_por.setdefault(k, set()):
+                repos_por[k].add(repo)
+                cont[k] += 1
+    if not cont:
+        return [f"nenhum YAML/JSON{' com ' + filtro if filtro else ''} no catálogo"]
+    linhas = [f"CAMPOS{' em ' + filtro if filtro else ''} (repos em que aparecem) — sem valores:"]
+    linhas += [f"  {n:>4}  {k}" for k, n in cont.most_common(limite)]
+    linhas.append("Mapeie em [catalogo.campos], ex.: servicos = \"app.name\", depende_de = \"dependencies[]\"")
+    return linhas
+
+
 def resumo(cfg) -> list[str]:
     cat = carregar(cfg)
     if not cat:
-        pasta = cfg.get("catalogo", {}).get("pasta", "catalog")
-        return [f"nenhuma entrada lida em {pasta}/ (formatos: JSON, YAML, Markdown com frontmatter)"]
+        return [f"nenhum arquivo em {_pasta(cfg).name}/ (ou o agrupamento por repo não bateu: "
+                f"ajuste [catalogo] nivel_repo ou padrao_repo)"]
     manifesto = {r["nome"] for r in cfg["repos"]}
-    linhas = [f"CATÁLOGO: {len(cat)} repo(s)"]
-    for campo in [c for c in PADRAO if c != "nome"]:
-        n = sum(1 for v in cat.values() if v.get(campo))
-        linhas.append(f"  {campo:<11} preenchido em {n}/{len(cat)}")
+    linhas = [f"CATÁLOGO: {len(cat)} repo(s), {sum(e['arquivos'] for e in cat.values())} arquivo(s)",
+              f"  infra lida do Terraform: {sum(len(e['infra']) for e in cat.values())} recurso(s)"]
+    for campo in ["servicos", "depende_de", "publica", "consome", "dono", "tipo"]:
+        n = sum(1 for e in cat.values() if e["campos"].get(campo))
+        linhas.append(f"  {campo:<11} em {n}/{len(cat)} repo(s)")
     fora = sorted(set(cat) - manifesto)
     if fora:
-        linhas.append(f"  {len(fora)} no catálogo e fora do manifesto (entram no grafo como 'não clonado'): "
-                      f"{', '.join(fora[:10])}{'...' if len(fora) > 10 else ''}")
-    sem = sorted(manifesto - set(cat))
-    if sem:
-        linhas.append(f"  {len(sem)} no manifesto e fora do catálogo: {', '.join(sem[:10])}")
-    linhas.append("  Campo com outro nome no catálogo? Mapeie em [catalogo.campos] do metarepo.toml.")
+        linhas.append(f"  {len(fora)} só no catálogo (entram no grafo como 'não clonado'): "
+                      f"{', '.join(fora[:8])}{'...' if len(fora) > 8 else ''}")
+    linhas.append("  Exemplo de agrupamento: " + ", ".join(sorted(cat)[:5]))
+    linhas.append("  Campos do iupipes: metarepo catalogo chaves \"*iupipes*\" → mapeie em [catalogo.campos]")
     return linhas
